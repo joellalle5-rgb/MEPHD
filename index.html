@@ -87,7 +87,12 @@ dialog::backdrop{background:rgba(16,36,59,.55)}
 dialog h3{margin:0 0 8px}
 .sec{margin:20px 0 10px;font-size:1.05rem}
 .cfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}
-.stamp{margin:4px 0 8px;max-width:420px;border:3px double #1d3f8f;border-radius:14px;color:#1d3f8f;padding:12px 16px;line-height:1.7;font-size:.92rem;background:#fff}
+.shapes{display:flex;gap:8px;margin:4px 0 14px}
+.shapes .chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.stampbox{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#1e40af;border:2.5px solid #1e40af;background:#fff;line-height:1.35;font-size:.82rem;margin-bottom:8px}
+.stampbox.rect{width:270px;min-height:112px;border-radius:7px;padding:10px 12px}
+.stampbox.rond{width:190px;height:190px;border-radius:50%;padding:22px;box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 6.5px #1e40af}
+.stampbox.vide{color:#8a97a8;border:2px dashed #8a97a8;box-shadow:none}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,30px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;font-weight:600}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .panel{padding-bottom:70px}

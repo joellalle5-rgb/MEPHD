@@ -34,6 +34,15 @@ const Core = {
   },
   rgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; },
   textOn(hex) { const [r, g, b] = Core.rgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? "#10243b" : "#ffffff"; },
+  stampLines(c) {
+    const L = [];
+    if (c.nom) L.push({ t: c.nom, b: true, s: 9.5 });
+    if (c.resp) L.push({ t: c.resp, b: false, s: 8 });
+    if (c.structure) L.push({ t: c.structure, b: true, s: 8 });
+    if (c.ordre) L.push({ t: "N° Ordre : " + c.ordre, b: false, s: 8 });
+    if (c.tel) L.push({ t: "Tél : " + Core.fmtTel(c.tel), b: false, s: 8 });
+    return L;
+  },
   fmtTel(t) { const s = String(t || "").replace(/\s+/g, ""); return /^\d+$/.test(s) ? s.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); },
   weekLabel(k) {
     const ab = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
@@ -114,7 +123,7 @@ function buildPdf(jsPDF, data, key) {
     });
   });
 
-  const sy = 163, bx = mg + 12, bw = 104, bh = 32, by = sy + 3;
+  const sy = 156, bx = mg + 12, by = sy + 5, R = 20, rw = 70, rh = 30;
   doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(0); doc.setDrawColor(0); doc.setLineWidth(0.25);
   const left = "LE CHEF DE SERVICE", right = "LE DIRECTEUR";
   doc.text(left, bx, sy);
@@ -122,22 +131,36 @@ function buildPdf(jsPDF, data, key) {
   doc.text(right, W - mg - 12, sy, { align: "right" });
   doc.line(W - mg - 12 - doc.getTextWidth(right), sy + 1, W - mg - 12, sy + 1);
 
-  const bl = [29, 63, 143], c = data.cachet || {};
-  doc.setDrawColor(...bl); doc.setTextColor(...bl);
-  doc.setLineWidth(0.6); doc.roundedRect(bx, by, bw, bh, 3, 3, "S");
-  doc.setLineWidth(0.2); doc.roundedRect(bx + 1.2, by + 1.2, bw - 2.4, bh - 2.4, 2.2, 2.2, "S");
-  const rows = [["Nom et prénom : ", c.nom], ["N° d’ordre : ", c.ordre], ["Responsabilité : ", c.resp], ["Structure : ", c.structure], ["Tél : ", c.tel]];
-  rows.forEach(([lab, val], i) => {
-    const ly = by + 6.6 + i * 5.2;
-    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
-    doc.text(lab, bx + 4, ly);
-    const lx = bx + 4 + doc.getTextWidth(lab);
-    if (val) { doc.setFont("helvetica", "normal"); doc.text(String(val), lx, ly, { maxWidth: bx + bw - 4 - lx }); }
-    else { doc.setLineDashPattern([0.6, 0.9], 0); doc.line(lx, ly, bx + bw - 4, ly); doc.setLineDashPattern([], 0); }
-  });
-  doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(90);
-  doc.text("Signature", bx + bw + 10, by + 4);
-  doc.setTextColor(0); doc.setDrawColor(0);
+  const c = data.cachet || {}, round = c.shape === "rond", lines = Core.stampLines(c);
+  const sw = round ? 2 * R : rw, sh = round ? 2 * R : rh;
+  const cx = bx + sw / 2, cy = by + sh / 2;
+  const frame = () => {
+    if (round) { doc.circle(cx, cy, R, "S"); }
+    else { doc.roundedRect(bx, by, rw, rh, 2, 2, "S"); }
+  };
+  if (!lines.length) {
+    doc.setDrawColor(150); doc.setLineWidth(0.3); doc.setLineDashPattern([1, 1.2], 0);
+    frame(); doc.setLineDashPattern([], 0);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(150);
+    doc.text("Cachet", cx, cy + 1, { align: "center" });
+  } else {
+    const bl = [30, 64, 175];
+    doc.setDrawColor(...bl); doc.setTextColor(...bl);
+    doc.setLineWidth(0.7); frame();
+    if (round) { doc.setLineWidth(0.2); doc.circle(cx, cy, R - 1.4, "S"); }
+    const lh = round ? 3.9 : 4.2, total = lines.length * lh;
+    lines.forEach((l, i) => {
+      const dy = -total / 2 + lh * (i + 0.5);
+      const maxW = round ? 2 * Math.sqrt(Math.max((R - 2.8) ** 2 - dy ** 2, 4)) : rw - 8;
+      let fs = l.s;
+      doc.setFont("helvetica", l.b ? "bold" : "normal"); doc.setFontSize(fs);
+      while (fs > 4.5 && doc.getTextWidth(l.t) > maxW) { fs -= 0.3; doc.setFontSize(fs); }
+      doc.text(l.t, cx, cy + dy + 1.1, { align: "center" });
+    });
+  }
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(120);
+  doc.text("Signature", bx + sw + 16, by + 4);
+  doc.setTextColor(0); doc.setDrawColor(0); doc.setLineWidth(0.25);
   return doc;
 }
 

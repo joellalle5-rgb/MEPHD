@@ -10,7 +10,7 @@ function seed() {
     service: "",
     mot: "ASTREINTE",
     couleurs: { ...DEF_COL },
-    cachet: { nom: "", ordre: "", resp: "Chef de service", structure: "", tel: "" },
+    cachet: { nom: "", ordre: "", resp: "Chef de service", structure: "", tel: "", shape: "rect" },
     mois: now.getFullYear() + "-" + Core.pad(now.getMonth() + 1),
     medecins: [
       { id: "koffi", nom: "Dr KOFFI", fonction: "Chef de service", tel: "" },
@@ -42,7 +42,7 @@ function migrate(st) {
   });
   st.couleurs = { ...DEF_COL, ...(st.couleurs || {}) };
   st.mot = st.mot || "ASTREINTE";
-  st.cachet = { nom: "", ordre: "", resp: "Chef de service", structure: "", tel: "", ...(st.cachet || {}) };
+  st.cachet = { nom: "", ordre: "", resp: "Chef de service", structure: "", tel: "", shape: "rect", ...(st.cachet || {}) };
   st.service = st.service || "";
   return st;
 }
@@ -130,8 +130,9 @@ function renderNum() {
 const CACHET_F = [["nom", "Nom et prénom"], ["ordre", "Numéro d’ordre"], ["resp", "Responsabilité"], ["structure", "Structure"], ["tel", "Numéro de téléphone"]];
 
 function cachetPreview() {
-  const c = state.cachet;
-  return `<div class="stamp"><b>Nom et prénom :</b> ${esc(c.nom)}<br><b>N° d’ordre :</b> ${esc(c.ordre)}<br><b>Responsabilité :</b> ${esc(c.resp)}<br><b>Structure :</b> ${esc(c.structure)}<br><b>Tél :</b> ${esc(c.tel)}</div>`;
+  const lines = Core.stampLines(state.cachet);
+  const body = lines.length ? lines.map(l => `<div style="font-weight:${l.b ? 800 : 500}">${esc(l.t)}</div>`).join("") : '<div class="ph">Cachet</div>';
+  return `<div class="stampbox ${state.cachet.shape === "rond" ? "rond" : "rect"}${lines.length ? "" : " vide"}">${body}</div>`;
 }
 
 function renderSet() {
@@ -140,6 +141,10 @@ function renderSet() {
     <div class="cfields">${CACHET_F.map(([k, l]) => `
       <div class="field"><label for="c-${k}">${l}</label>
         <input id="c-${k}" data-cachet="${k}" type="${k === "tel" ? "tel" : "text"}" ${k === "tel" ? 'inputmode="tel"' : ""} value="${esc(state.cachet[k])}"></div>`).join("")}</div>
+    <div class="shapes">
+      <button class="chip" data-shape="rect" aria-pressed="${state.cachet.shape !== "rond"}">Rectangle</button>
+      <button class="chip" data-shape="rond" aria-pressed="${state.cachet.shape === "rond"}">Rond</button>
+    </div>
     <div id="stampPrev">${cachetPreview()}</div>
     <h3 class="sec">Affichage</h3>
     <div class="field"><label for="service">Nom du service</label>
@@ -187,6 +192,8 @@ document.addEventListener("click", e => {
     }
     return;
   }
+  const sh = e.target.closest("[data-shape]");
+  if (sh) { state.cachet.shape = sh.dataset.shape; save(); renderSet(); return; }
   if (e.target.id === "resetCol") { state.couleurs = { ...DEF_COL }; save(); applyColors(); renderSet(); return; }
   if (e.target.id === "addDoc") {
     const id = "m" + Date.now().toString(36);
