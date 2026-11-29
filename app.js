@@ -10,6 +10,7 @@ function seed() {
     service: "",
     mot: "ASTREINTE",
     couleurs: { ...DEF_COL },
+    cachet: { nom: "", ordre: "", resp: "Chef de service", structure: "", tel: "" },
     mois: now.getFullYear() + "-" + Core.pad(now.getMonth() + 1),
     medecins: [
       { id: "koffi", nom: "Dr KOFFI", fonction: "Chef de service", tel: "" },
@@ -41,6 +42,7 @@ function migrate(st) {
   });
   st.couleurs = { ...DEF_COL, ...(st.couleurs || {}) };
   st.mot = st.mot || "ASTREINTE";
+  st.cachet = { nom: "", ordre: "", resp: "Chef de service", structure: "", tel: "", ...(st.cachet || {}) };
   st.service = st.service || "";
   return st;
 }
@@ -125,8 +127,21 @@ function renderNum() {
   $("#p-num").innerHTML = h;
 }
 
+const CACHET_F = [["nom", "Nom et prénom"], ["ordre", "Numéro d’ordre"], ["resp", "Responsabilité"], ["structure", "Structure"], ["tel", "Numéro de téléphone"]];
+
+function cachetPreview() {
+  const c = state.cachet;
+  return `<div class="stamp"><b>Nom et prénom :</b> ${esc(c.nom)}<br><b>N° d’ordre :</b> ${esc(c.ordre)}<br><b>Responsabilité :</b> ${esc(c.resp)}<br><b>Structure :</b> ${esc(c.structure)}<br><b>Tél :</b> ${esc(c.tel)}</div>`;
+}
+
 function renderSet() {
   $("#p-set").innerHTML = `
+    <h3 class="sec">Cachet et signature du chef de service</h3>
+    <div class="cfields">${CACHET_F.map(([k, l]) => `
+      <div class="field"><label for="c-${k}">${l}</label>
+        <input id="c-${k}" data-cachet="${k}" type="${k === "tel" ? "tel" : "text"}" ${k === "tel" ? 'inputmode="tel"' : ""} value="${esc(state.cachet[k])}"></div>`).join("")}</div>
+    <div id="stampPrev">${cachetPreview()}</div>
+    <h3 class="sec">Affichage</h3>
     <div class="field"><label for="service">Nom du service</label>
       <input id="service" type="text" value="${esc(state.service)}" placeholder="Facultatif, affiché en haut du PDF"></div>
     <div class="field"><label for="mot">Mot inscrit sur l’astreinte</label>
@@ -182,6 +197,7 @@ document.addEventListener("click", e => {
 });
 
 document.addEventListener("input", e => {
+  if (e.target.dataset.cachet) { state.cachet[e.target.dataset.cachet] = e.target.value; save(); $("#stampPrev").innerHTML = cachetPreview(); return; }
   if (e.target.id === "service") { state.service = e.target.value; save(); return; }
   if (e.target.id === "mot") { state.mot = e.target.value.trim() || "ASTREINTE"; save(); return; }
   if (e.target.id === "col-a" || e.target.id === "col-n") {
@@ -225,14 +241,28 @@ async function exportPdf() {
 $("#btnPdf").onclick = exportPdf;
 
 let deferred = null;
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; $("#btnInstall").hidden = false; });
-$("#btnInstall").onclick = async () => {
-  if (!deferred) return;
-  deferred.prompt();
-  await deferred.userChoice;
-  deferred = null; $("#btnInstall").hidden = true;
-};
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+if (standalone()) $("#btnInstall").hidden = true;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; });
 window.addEventListener("appinstalled", () => { $("#btnInstall").hidden = true; });
+
+$("#btnInstall").onclick = async () => {
+  if (deferred) {
+    deferred.prompt();
+    const r = await deferred.userChoice;
+    deferred = null;
+    if (r.outcome === "accepted") $("#btnInstall").hidden = true;
+    return;
+  }
+  const ua = navigator.userAgent;
+  let msg;
+  if (/iPhone|iPad|iPod/i.test(ua)) msg = "Touchez le bouton Partager de Safari, puis « Sur l’écran d’accueil ».";
+  else if (/Android/i.test(ua)) msg = "Ouvrez le menu ⋮ du navigateur, puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».";
+  else msg = "Cliquez sur l’icône d’installation à droite de la barre d’adresse, ou ouvrez le menu du navigateur puis « Installer ».";
+  $("#installMsg").textContent = msg;
+  $("#installDlg").showModal();
+};
+$("#installClose").onclick = () => $("#installDlg").close();
 
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 

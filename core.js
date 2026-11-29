@@ -61,7 +61,7 @@ function buildPdf(jsPDF, data, key) {
   doc.text("MOIS : " + Core.label(key).toUpperCase(), W / 2, ty, { align: "center" });
 
   const top = ty + 7, hh = 6.5;
-  const rowH = Math.max(9, Math.min(17, (180 - top - 2 * hh) / Math.max(meds.length, 1)));
+  const rowH = Math.max(9, Math.min(17, (150 - top - 2 * hh) / Math.max(meds.length, 1)));
   doc.setLineWidth(0.25); doc.setDrawColor(60);
 
   doc.setFillColor(255); doc.rect(mg, top, colName, 2 * hh, "S");
@@ -114,13 +114,30 @@ function buildPdf(jsPDF, data, key) {
     });
   });
 
-  const sy = 196;
-  doc.setFont("helvetica", "bold"); doc.setFontSize(10);
+  const sy = 163, bx = mg + 12, bw = 104, bh = 32, by = sy + 3;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(0); doc.setDrawColor(0); doc.setLineWidth(0.25);
   const left = "LE CHEF DE SERVICE", right = "LE DIRECTEUR";
-  doc.text(left, mg + 12, sy);
-  doc.line(mg + 12, sy + 1, mg + 12 + doc.getTextWidth(left), sy + 1);
+  doc.text(left, bx, sy);
+  doc.line(bx, sy + 1, bx + doc.getTextWidth(left), sy + 1);
   doc.text(right, W - mg - 12, sy, { align: "right" });
   doc.line(W - mg - 12 - doc.getTextWidth(right), sy + 1, W - mg - 12, sy + 1);
+
+  const bl = [29, 63, 143], c = data.cachet || {};
+  doc.setDrawColor(...bl); doc.setTextColor(...bl);
+  doc.setLineWidth(0.6); doc.roundedRect(bx, by, bw, bh, 3, 3, "S");
+  doc.setLineWidth(0.2); doc.roundedRect(bx + 1.2, by + 1.2, bw - 2.4, bh - 2.4, 2.2, 2.2, "S");
+  const rows = [["Nom et prénom : ", c.nom], ["N° d’ordre : ", c.ordre], ["Responsabilité : ", c.resp], ["Structure : ", c.structure], ["Tél : ", c.tel]];
+  rows.forEach(([lab, val], i) => {
+    const ly = by + 6.6 + i * 5.2;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
+    doc.text(lab, bx + 4, ly);
+    const lx = bx + 4 + doc.getTextWidth(lab);
+    if (val) { doc.setFont("helvetica", "normal"); doc.text(String(val), lx, ly, { maxWidth: bx + bw - 4 - lx }); }
+    else { doc.setLineDashPattern([0.6, 0.9], 0); doc.line(lx, ly, bx + bw - 4, ly); doc.setLineDashPattern([], 0); }
+  });
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(90);
+  doc.text("Signature", bx + bw + 10, by + 4);
+  doc.setTextColor(0); doc.setDrawColor(0);
   return doc;
 }
 
