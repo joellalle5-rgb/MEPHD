@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Astreintes</title>
+<meta name="theme-color" content="#10243b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Astreintes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --ink:#10243b;--ink2:#51627a;--line:#d9e1ea;--paper:#f3f6f9;--card:#fff;--teal:#0b8a80;--amber:#f0a800;
+  font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);
+}
+*{box-sizing:border-box}
+html{background:var(--ink)}
+body{margin:0;background:var(--paper);line-height:1.4;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+
+header.top{background:var(--ink);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 20px}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:1.35rem;font-weight:800;letter-spacing:-.01em}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:999px;padding:11px 20px;font-weight:700;cursor:pointer}
+.btn.primary{background:var(--amber);color:#2a1d00}
+.btn.primary:disabled{opacity:.6}
+.btn.ghost{background:rgba(255,255,255,.14);color:#fff}
+.btn.add{background:var(--ink);color:#fff;margin-top:14px}
+
+.tabs{display:flex;background:#e4eaf0;border-radius:999px;padding:4px;margin:18px 0}
+.tabs button{flex:1;border:0;background:transparent;padding:10px 14px;border-radius:999px;cursor:pointer;font-weight:700;color:var(--ink2)}
+.tabs button[aria-selected="true"]{background:var(--ink);color:#fff}
+
+.monthbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.monthbar h2{margin:0;font-size:1.3rem;text-transform:capitalize}
+.nav{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:1.4rem;cursor:pointer}
+
+.weeks{display:grid;gap:10px}
+.week{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:150px 1fr;gap:8px 14px;align-items:center}
+.wl{font-weight:800}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:2px solid var(--c);background:#fff;color:var(--ink);border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;min-height:38px}
+.chip[aria-pressed="true"]{background:var(--c);color:#fff}
+
+.sheetwrap{margin-top:18px;overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:14px}
+table.sheet{border-collapse:collapse;min-width:900px;width:100%;font-size:.78rem}
+.sheet th,.sheet td{border:1px solid #c8d2dd;text-align:center;padding:0}
+.sheet th{background:#f4f7fa;font-weight:800;padding:3px 0}
+.sheet th span{display:block;font-weight:500;color:var(--ink2);font-size:.68rem}
+.sheet .we{background:#e9edf2}
+.sheet td{height:46px}
+.sheet .nm{text-align:left;padding:6px 10px;min-width:150px;position:sticky;left:0;background:#fff;z-index:1}
+.sheet th.nm{background:#f4f7fa}
+.sheet .nm b{display:block}
+.sheet .nm small{display:block;color:var(--ink2)}
+.sheet .run{background:color-mix(in srgb,var(--c) 22%,white);font-weight:800;letter-spacing:.04em;color:var(--ink)}
+
+.field{margin-bottom:16px}
+.field label{display:block;font-weight:700;margin-bottom:6px}
+input[type=text],input[type=tel]{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#fff;min-width:0}
+.docs{display:grid;gap:12px}
+.doc{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:14px;padding:12px;display:grid;gap:8px}
+.doc .row{display:flex;gap:8px}
+.del{border:1px solid #e3b4bf;background:#fff;color:#a3153f;border-radius:10px;padding:0 12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.empty{background:#fff;border:1px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--ink2)}
+
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,30px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;font-weight:600}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.panel{padding-bottom:70px}
+.panel[hidden]{display:none}
+
+@media (max-width:620px){
+  .week{grid-template-columns:1fr}
+  .doc .row{flex-direction:column}
+  .del{padding:10px 12px}
+}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap hrow">
+    <h1>Programme des astreintes</h1>
+    <div class="hbtns">
+      <button class="btn ghost" id="btnInstall" type="button" hidden>Installer</button>
+      <button class="btn primary" id="btnPdf" type="button">Générer le PDF</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="prog" aria-selected="true">Programme</button>
+    <button role="tab" data-tab="num" aria-selected="false">Numéros</button>
+  </div>
+  <section class="panel" id="p-prog" role="tabpanel"></section>
+  <section class="panel" id="p-num" role="tabpanel" hidden></section>
+</main>
+<div id="toast" role="status"></div>
+
+<script src="jspdf.min.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
