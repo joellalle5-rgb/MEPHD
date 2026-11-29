@@ -16,18 +16,24 @@ const Core = {
     for (let d = Core.monday(new Date(y, m - 1, 1)); d <= last; d.setDate(d.getDate() + 7)) out.push(Core.dkey(d));
     return out;
   },
-  docsOn(data, y, m, j) { return data.weeks[Core.dkey(Core.monday(new Date(y, m - 1, j)))] || []; },
-  runs(data, id, key) {
+  segments(data, id, key) {
     const [y, m] = key.split("-").map(Number);
-    const n = Core.nbDays(key), out = [];
-    let from = 0;
-    for (let j = 1; j <= n + 1; j++) {
-      const on = j <= n && Core.docsOn(data, y, m, j).includes(id);
-      if (on && !from) from = j;
-      if (!on && from) { out.push({ from, to: j - 1 }); from = 0; }
-    }
+    const out = [];
+    Core.weeksOf(key).forEach(w => {
+      const st = (data.weeks[w] || {})[id];
+      if (!st) return;
+      const s = Core.parse(w);
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(s.getFullYear(), s.getMonth(), s.getDate() + i);
+        if (d.getFullYear() === y && d.getMonth() === m - 1) days.push(d.getDate());
+      }
+      if (days.length) out.push({ from: days[0], to: days[days.length - 1], st, w });
+    });
     return out;
   },
+  rgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; },
+  textOn(hex) { const [r, g, b] = Core.rgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? "#10243b" : "#ffffff"; },
   fmtTel(t) { const s = String(t || "").replace(/\s+/g, ""); return /^\d+$/.test(s) ? s.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); },
   weekLabel(k) {
     const ab = ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
@@ -73,6 +79,7 @@ function buildPdf(jsPDF, data, key) {
     doc.text(String(j), x + dayW / 2, top + hh * 1.5 + 1.3, { align: "center" });
   }
 
+  const cA = data.couleurs.a, cN = data.couleurs.n, mot = data.mot || "ASTREINTE";
   meds.forEach((md, i) => {
     const ry = top + 2 * hh + i * rowH;
     doc.setFillColor(255);
@@ -81,6 +88,7 @@ function buildPdf(jsPDF, data, key) {
     if (md.fonction) lines.push({ t: md.fonction, s: 7.5, b: false });
     if (md.tel) lines.push({ t: Core.fmtTel(md.tel), s: 8, b: false });
     const lh = 3.7, blockH = lines.length * lh;
+    doc.setTextColor(0);
     lines.forEach((l, k) => {
       doc.setFont("helvetica", l.b ? "bold" : "normal"); doc.setFontSize(l.s);
       doc.text(l.t, mg + 2, ry + (rowH - blockH) / 2 + lh * (k + 0.8), { maxWidth: colName - 3 });
@@ -90,16 +98,19 @@ function buildPdf(jsPDF, data, key) {
       doc.setFillColor(dow >= 5 ? 244 : 255);
       doc.rect(mg + colName + (j - 1) * dayW, ry, dayW, rowH, "FD");
     }
-    Core.runs(data, md.id, key).forEach(r => {
+    Core.segments(data, md.id, key).forEach(r => {
+      const col = r.st === "A" ? cA : cN;
       const x = mg + colName + (r.from - 1) * dayW, w = (r.to - r.from + 1) * dayW;
-      doc.setFillColor(176, 214, 209);
+      doc.setFillColor(...Core.rgb(col));
       doc.rect(x, ry, w, rowH, "FD");
-      doc.setFont("helvetica", "bold"); doc.setTextColor(0);
-      let txt = "ASTREINTE", fs = 12;
+      if (r.st !== "A") return;
+      doc.setFont("helvetica", "bold"); doc.setTextColor(...Core.rgb(Core.textOn(col)));
+      let txt = mot, fs = 12;
       doc.setFontSize(fs);
-      while (fs > 5 && doc.getTextWidth(txt) > w - 2) { fs -= 0.5; doc.setFontSize(fs); }
-      if (doc.getTextWidth(txt) > w - 1) { txt = "A"; doc.setFontSize(9); }
+      while (fs > 4 && doc.getTextWidth(txt) > w - 2) { fs -= 0.5; doc.setFontSize(fs); }
+      if (doc.getTextWidth(txt) > w - 1) { txt = txt.charAt(0); doc.setFontSize(9); }
       doc.text(txt, x + w / 2, ry + rowH / 2 + fs * 0.14, { align: "center" });
+      doc.setTextColor(0);
     });
   });
 

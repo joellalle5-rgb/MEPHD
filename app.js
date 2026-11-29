@@ -1,32 +1,59 @@
 const STORE = "astreintes-v1";
-const PALETTE = ["#0b6e99","#c2410c","#0b8a80","#7c3aed","#b4235a","#4d7c0f","#a16207","#be123c","#1d4ed8","#0f766e"];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const DEF_COL = { a: "#f78fb3", n: "#7ed6a0" };
 
 function seed() {
   const now = new Date();
   return {
     service: "",
+    mot: "ASTREINTE",
+    couleurs: { ...DEF_COL },
     mois: now.getFullYear() + "-" + Core.pad(now.getMonth() + 1),
     medecins: [
-      { id: "koffi", nom: "Dr KOFFI", fonction: "Chef de service", tel: "", c: PALETTE[0] },
-      { id: "konan", nom: "Dr KONAN", fonction: "", tel: "", c: PALETTE[1] },
-      { id: "lalle", nom: "Dr LALLÉ", fonction: "", tel: "", c: PALETTE[2] },
-      { id: "kouadio", nom: "Dr KOUADIO", fonction: "", tel: "", c: PALETTE[3] },
-      { id: "droh", nom: "Dr DROH", fonction: "", tel: "", c: PALETTE[4] }
+      { id: "koffi", nom: "Dr KOFFI", fonction: "Chef de service", tel: "" },
+      { id: "konan", nom: "Dr KONAN", fonction: "", tel: "" },
+      { id: "lalle", nom: "Dr LALLÉ", fonction: "", tel: "" },
+      { id: "kouadio", nom: "Dr KOUADIO", fonction: "", tel: "" },
+      { id: "droh", nom: "Dr DROH", fonction: "", tel: "" }
     ],
     weeks: {
-      "2026-10-26": ["lalle"], "2026-11-02": ["konan"], "2026-11-09": ["koffi"], "2026-11-16": ["kouadio"],
-      "2026-11-23": ["koffi"], "2026-11-30": ["konan", "kouadio"], "2026-12-07": ["droh", "konan"],
-      "2026-12-14": ["koffi", "droh"], "2026-12-21": ["lalle", "koffi"], "2026-12-28": ["lalle"]
+      "2026-10-26": { lalle: "A", droh: "N" },
+      "2026-11-02": { konan: "A", droh: "N" },
+      "2026-11-09": { koffi: "A" },
+      "2026-11-16": { kouadio: "A" },
+      "2026-11-23": { koffi: "A", kouadio: "N" },
+      "2026-11-30": { konan: "A", kouadio: "N" },
+      "2026-12-07": { droh: "A", konan: "N" },
+      "2026-12-14": { koffi: "A", droh: "N" },
+      "2026-12-21": { lalle: "A", koffi: "N" },
+      "2026-12-28": { lalle: "A" }
     }
   };
 }
 
+function migrate(st) {
+  if (!st || !st.medecins || !st.weeks || !st.mois) return seed();
+  Object.keys(st.weeks).forEach(k => {
+    const v = st.weeks[k];
+    if (Array.isArray(v)) { const o = {}; v.forEach((id, i) => { o[id] = i === 0 ? "A" : "N"; }); st.weeks[k] = o; }
+  });
+  st.couleurs = { ...DEF_COL, ...(st.couleurs || {}) };
+  st.mot = st.mot || "ASTREINTE";
+  st.service = st.service || "";
+  return st;
+}
+
 let state;
-try { state = JSON.parse(localStorage.getItem(STORE)) || seed(); } catch (e) { state = seed(); }
-if (!state.medecins || !state.weeks || !state.mois) state = seed();
+try { state = migrate(JSON.parse(localStorage.getItem(STORE))); } catch (e) { state = seed(); }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
+
+function applyColors() {
+  const r = document.documentElement.style;
+  r.setProperty("--ca", state.couleurs.a); r.setProperty("--cn", state.couleurs.n);
+  r.setProperty("--ta", Core.textOn(state.couleurs.a)); r.setProperty("--tn", Core.textOn(state.couleurs.n));
+}
 
 let tab = "prog";
 
@@ -51,12 +78,13 @@ function renderProg() {
   if (!state.medecins.length) {
     h += `<p class="empty">Ajoutez des médecins dans l’onglet Numéros.</p>`;
   } else {
+    h += `<div class="legend"><span><i class="sw a"></i>${esc(state.mot)}</span><span><i class="sw n"></i>Non astreinte</span></div>`;
     h += `<div class="weeks">` + weeks.map(w => `
       <article class="week">
         <div class="wl">${esc(Core.weekLabel(w))}</div>
         <div class="chips">${state.medecins.map(md => {
-          const on = (state.weeks[w] || []).includes(md.id);
-          return `<button class="chip" style="--c:${md.c}" aria-pressed="${on}" data-w="${w}" data-d="${md.id}">${esc(md.nom.replace(/^Dr\.?\s*/i, ""))}</button>`;
+          const st = (state.weeks[w] || {})[md.id] || "";
+          return `<button class="chip" data-st="${st}" data-w="${w}" data-d="${md.id}">${esc(md.nom.replace(/^Dr\.?\s*/i, ""))}</button>`;
         }).join("")}</div>
       </article>`).join("") + `</div>`;
 
@@ -67,11 +95,11 @@ function renderProg() {
     }
     h += `</tr></thead><tbody>`;
     state.medecins.forEach(md => {
-      const runs = Core.runs(state, md.id, key);
+      const segs = Core.segments(state, md.id, key);
       h += `<tr><td class="nm"><b>${esc(md.nom)}</b>${md.fonction ? `<small>${esc(md.fonction)}</small>` : ""}${md.tel ? `<small>${esc(Core.fmtTel(md.tel))}</small>` : ""}</td>`;
       for (let j = 1; j <= nb;) {
-        const r = runs.find(x => x.from === j);
-        if (r) { h += `<td class="run" colspan="${r.to - r.from + 1}" style="--c:${md.c}">ASTREINTE</td>`; j = r.to + 1; }
+        const r = segs.find(x => x.from === j);
+        if (r) { h += `<td class="seg ${r.st === "A" ? "a" : "n"}" colspan="${r.to - r.from + 1}">${r.st === "A" ? esc(state.mot) : ""}</td>`; j = r.to + 1; }
         else { const dow = (new Date(y, m - 1, j).getDay() + 6) % 7; h += `<td class="${dow >= 5 ? "we" : ""}"></td>`; j++; }
       }
       h += `</tr>`;
@@ -82,10 +110,8 @@ function renderProg() {
 }
 
 function renderNum() {
-  let h = `<div class="field"><label for="service">Nom du service</label>
-    <input id="service" type="text" value="${esc(state.service)}" placeholder="Facultatif, affiché en haut du PDF"></div>`;
-  h += `<div class="docs">` + state.medecins.map(md => `
-    <div class="doc" style="--c:${md.c}" data-id="${md.id}">
+  let h = `<div class="docs">` + state.medecins.map(md => `
+    <div class="doc" data-id="${md.id}">
       <div class="row">
         <input data-f="nom" type="text" value="${esc(md.nom)}" aria-label="Nom" placeholder="Nom">
         <button class="del" data-del="${md.id}" aria-label="Supprimer ${esc(md.nom)}">Supprimer</button>
@@ -99,12 +125,26 @@ function renderNum() {
   $("#p-num").innerHTML = h;
 }
 
+function renderSet() {
+  $("#p-set").innerHTML = `
+    <div class="field"><label for="service">Nom du service</label>
+      <input id="service" type="text" value="${esc(state.service)}" placeholder="Facultatif, affiché en haut du PDF"></div>
+    <div class="field"><label for="mot">Mot inscrit sur l’astreinte</label>
+      <input id="mot" type="text" value="${esc(state.mot)}" maxlength="20"></div>
+    <div class="colors">
+      <label class="colorfield"><span>Couleur astreinte</span><input id="col-a" type="color" value="${state.couleurs.a}"></label>
+      <label class="colorfield"><span>Couleur non astreinte</span><input id="col-n" type="color" value="${state.couleurs.n}"></label>
+    </div>
+    <button class="btn add" id="resetCol" type="button">Couleurs par défaut</button>`;
+}
+
 function show(t) {
   tab = t;
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
   $("#p-prog").hidden = t !== "prog";
   $("#p-num").hidden = t !== "num";
-  if (t === "prog") renderProg(); else renderNum();
+  $("#p-set").hidden = t !== "set";
+  if (t === "prog") renderProg(); else if (t === "num") renderNum(); else renderSet();
 }
 
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => show(b.dataset.tab));
@@ -115,9 +155,11 @@ document.addEventListener("click", e => {
   const chip = e.target.closest(".chip[data-w]");
   if (chip) {
     const w = chip.dataset.w, id = chip.dataset.d;
-    const cur = state.weeks[w] || [];
-    state.weeks[w] = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id];
-    if (!state.weeks[w].length) delete state.weeks[w];
+    const cur = { ...(state.weeks[w] || {}) };
+    const next = { "": "A", A: "N", N: "" }[cur[id] || ""];
+    if (next === "A") Object.keys(cur).forEach(k => { if (cur[k] === "A") cur[k] = "N"; });
+    if (next) cur[id] = next; else delete cur[id];
+    if (Object.keys(cur).length) state.weeks[w] = cur; else delete state.weeks[w];
     save(); renderProg(); return;
   }
   const del = e.target.closest("[data-del]");
@@ -125,14 +167,15 @@ document.addEventListener("click", e => {
     const md = state.medecins.find(x => x.id === del.dataset.del);
     if (md && confirm("Supprimer " + md.nom + " ?")) {
       state.medecins = state.medecins.filter(x => x.id !== md.id);
-      Object.keys(state.weeks).forEach(k => { state.weeks[k] = state.weeks[k].filter(x => x !== md.id); if (!state.weeks[k].length) delete state.weeks[k]; });
+      Object.keys(state.weeks).forEach(k => { delete state.weeks[k][md.id]; if (!Object.keys(state.weeks[k]).length) delete state.weeks[k]; });
       save(); renderNum();
     }
     return;
   }
+  if (e.target.id === "resetCol") { state.couleurs = { ...DEF_COL }; save(); applyColors(); renderSet(); return; }
   if (e.target.id === "addDoc") {
     const id = "m" + Date.now().toString(36);
-    state.medecins.push({ id, nom: "Dr ", fonction: "", tel: "", c: PALETTE[state.medecins.length % PALETTE.length] });
+    state.medecins.push({ id, nom: "Dr ", fonction: "", tel: "" });
     save(); renderNum();
     const last = document.querySelector(".doc:last-child input"); if (last) last.focus();
   }
@@ -140,6 +183,10 @@ document.addEventListener("click", e => {
 
 document.addEventListener("input", e => {
   if (e.target.id === "service") { state.service = e.target.value; save(); return; }
+  if (e.target.id === "mot") { state.mot = e.target.value.trim() || "ASTREINTE"; save(); return; }
+  if (e.target.id === "col-a" || e.target.id === "col-n") {
+    state.couleurs[e.target.id === "col-a" ? "a" : "n"] = e.target.value; save(); applyColors(); return;
+  }
   const box = e.target.closest(".doc");
   if (box && e.target.dataset.f) {
     const md = state.medecins.find(x => x.id === box.dataset.id);
@@ -189,4 +236,5 @@ window.addEventListener("appinstalled", () => { $("#btnInstall").hidden = true; 
 
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 
+applyColors();
 show("prog");
